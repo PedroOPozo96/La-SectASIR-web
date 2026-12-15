@@ -1,80 +1,49 @@
 let currentCourseContext = 'root'; // 'root', 'curso-1', o 'curso-2'
 
 document.addEventListener('DOMContentLoaded', () => {
-  setupWindowButtonsStyles(); 
-  setupTransitionStyles();    
-  setupTypingStyles();        
+  setupWindowButtonsStyles();
+  setupTypingStyles();
   setupSidebar();
   renderSidebar();
-  setupSearch(); 
-  setupGenericCloseButtons(); 
-
-  // ========================================================
-  // ANIMACIÓN CIRCULAR DE ENTRADA (REVEAL)
-  // ========================================================
-  if (sessionStorage.getItem('doCircTransition') === 'true') {
-    sessionStorage.removeItem('doCircTransition');
-    const x = sessionStorage.getItem('circX') || window.innerWidth / 2;
-    const y = sessionStorage.getItem('circY') || window.innerHeight / 2;
-    
-    const overlay = document.createElement('div');
-    overlay.className = 'circular-overlay expand'; // Nace expandido tapando todo
-    overlay.style.left = x + 'px';
-    overlay.style.top = y + 'px';
-    document.body.appendChild(overlay);
-
-    // Encogemos el círculo hacia el punto original
-    requestAnimationFrame(() => {
-        setTimeout(() => {
-            overlay.classList.remove('expand');
-            setTimeout(() => {
-                if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-            }, 600);
-        }, 30);
-    });
-  }
+  setupSearch();
+  setupGenericCloseButtons();
 
   const urlParams = new URLSearchParams(window.location.search);
   const idPractica = urlParams.get('id');
-  const catPractica = urlParams.get('cat'); 
+  const catPractica = urlParams.get('cat');
 
   if (idPractica) {
     renderSinglePractica(idPractica);
   } else {
     setupNavigation();
-    
+    setupHistoryNavigation();
+
     if (catPractica) {
-      updateFolderIcons(); 
-      if (catPractica.toLowerCase() === 'curso-1' || catPractica.toLowerCase() === '1asir') {
-        openCourse('curso-1');
-      } else if (catPractica.toLowerCase() === 'curso-2' || catPractica.toLowerCase() === '2asir') {
-        openCourse('curso-2');
-      } else {
-        openDirectory(catPractica.toLowerCase()); 
-      }
+      updateFolderIcons();
+      navigateByCategory(catPractica, false);
     } else {
       const sectionPracticas = document.getElementById('practicas');
       const promptEl = document.getElementById('path-prompt');
       const viewRoot = document.getElementById('view-root');
-      
+
       if (promptEl && viewRoot && sectionPracticas) {
         sectionPracticas.style.opacity = '0';
         sectionPracticas.style.transform = 'translateY(10px)';
         sectionPracticas.style.transition = 'opacity 0.4s ease-out, transform 0.4s ease-out';
         viewRoot.style.display = 'none';
-        promptEl.textContent = ''; 
+        promptEl.textContent = '';
 
         animateHeroTerminal(() => {
           sectionPracticas.style.opacity = '1';
           sectionPracticas.style.transform = 'translateY(0)';
-          
+
           setTimeout(() => {
             const prefix = `<span style="color: #4ade80;">pedrooliver@asir</span>:<span style="color: #60a5fa;">~/la_sectasir/practicas</span>$ `;
             typeCommand(promptEl, prefix, 'ls -la', 80, () => {
               viewRoot.style.display = 'flex';
               updateFolderIcons();
             });
-          }, 200); 
+          }, 200);
         });
       } else {
         updateFolderIcons();
@@ -83,77 +52,29 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-/* ==========================================================================
-   TRANSICIONES CIRCULARES (REVEAL EFECTO LUPA)
-   ========================================================================== */
-if (!document.getElementById('estilos-circulares')) {
-  const styleC = document.createElement('style');
-  styleC.id = 'estilos-circulares';
-  styleC.textContent = `
-    .circular-overlay {
-      position: fixed;
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      background-color: #0f172a; /* Fondo oscuro de la terminal */
-      transform: translate(-50%, -50%) scale(0);
-      z-index: 999999;
-      pointer-events: none;
-      transition: transform 0.5s cubic-bezier(0.7, 0, 0.3, 1);
+/* Evita que la página quede congelada o con elementos invisibles al volver atrás (bfcache) */
+window.addEventListener('pageshow', () => {
+  document.querySelectorAll('.circular-overlay').forEach(el => el.remove());
+  document.querySelectorAll('a, .file-item-desktop').forEach(el => {
+    if (el.style.opacity === '0') {
+      el.style.opacity = '1';
+      el.style.transform = '';
     }
-    .circular-overlay.expand {
-      transform: translate(-50%, -50%) scale(100);
-    }
-  `;
-  document.head.appendChild(styleC);
-}
+  });
+});
 
+/* ==========================================================================
+   TRANSICIONES LIMPIAS (SIN BLOQUEOS)
+   ========================================================================== */
 window.openFileAnim = function(event, url) {
   if (event) event.preventDefault();
-  const rect = event.currentTarget.getBoundingClientRect();
-  const x = rect.left + rect.width / 2;
-  const y = rect.top + rect.height / 2;
-
-  sessionStorage.setItem('circX', x);
-  sessionStorage.setItem('circY', y);
-  sessionStorage.setItem('doCircTransition', 'true');
-
-  const overlay = document.createElement('div');
-  overlay.className = 'circular-overlay';
-  overlay.style.left = x + 'px';
-  overlay.style.top = y + 'px';
-  document.body.appendChild(overlay);
-
-  if (event) event.currentTarget.style.opacity = '0'; // Escondemos el icono pulsado
-
-  requestAnimationFrame(() => {
-    overlay.classList.add('expand');
-  });
-
-  setTimeout(() => { window.location.href = url; }, 450);
+  window.location.href = url;
 };
 
 window.closeFileAnim = function(event, url) {
   if (event) event.preventDefault();
-  // Leer coordenadas del icono original guardadas
-  const x = sessionStorage.getItem('circX') || window.innerWidth / 2;
-  const y = sessionStorage.getItem('circY') || window.innerHeight / 2;
-  
-  sessionStorage.setItem('doCircTransition', 'true');
-
-  const overlay = document.createElement('div');
-  overlay.className = 'circular-overlay';
-  overlay.style.left = x + 'px';
-  overlay.style.top = y + 'px';
-  document.body.appendChild(overlay);
-
-  requestAnimationFrame(() => {
-    overlay.classList.add('expand');
-  });
-
-  setTimeout(() => { window.location.href = url || '/'; }, 450);
+  window.location.href = url || '/';
 };
-
 
 /* ==========================================================================
    ANIMACIÓN DE LA TERMINAL DE LA PORTADA
@@ -205,30 +126,35 @@ function animateHeroTerminal(onComplete) {
       lineDiv.innerHTML = promptHTML + ' <span class="cmd typing-text"></span><span class="blinking-cursor"></span>';
       const textEl = lineDiv.querySelector('.typing-text');
       const cursorEl = lineDiv.querySelector('.blinking-cursor');
-      
+
       let charIdx = 0;
       function typeChar() {
         if (charIdx < step.text.length) {
           textEl.textContent += step.text.charAt(charIdx);
           charIdx++;
-          setTimeout(typeChar, Math.random() * 20 + 15); 
+          setTimeout(typeChar, Math.random() * 20 + 15);
         } else {
-          if (step.type === 'cmd') { cursorEl.style.display = 'none'; currentStep++; setTimeout(processNextStep, 100); } 
-          else if (step.type === 'cmd-infinite') { if (onComplete) setTimeout(onComplete, 200); }
+          if (step.type === 'cmd') {
+            cursorEl.style.display = 'none';
+            currentStep++;
+            setTimeout(processNextStep, 100);
+          } else if (step.type === 'cmd-infinite') {
+            if (onComplete) setTimeout(onComplete, 200);
+          }
         }
       }
-      setTimeout(typeChar, 150); 
+      setTimeout(typeChar, 150);
     } else if (step.type === 'out') {
       lineDiv.innerHTML = `<div style="color: var(--text-bright); line-height: 1.6;">${step.text}</div>`;
       currentStep++;
-      setTimeout(processNextStep, 150); 
+      setTimeout(processNextStep, 150);
     }
   }
   setTimeout(processNextStep, 500);
 }
 
 /* ==========================================================================
-   SISTEMA DE NAVEGACIÓN JERÁRQUICA
+   SISTEMA DE NAVEGACIÓN JERÁRQUICA + HISTORIAL (ATRÁS / ADELANTE)
    ========================================================================== */
 function setupNavigation() {
   const folders = document.querySelectorAll('.folder-btn');
@@ -240,20 +166,43 @@ function setupNavigation() {
       const botonClicado = e.target.closest('.folder-btn');
       if (!botonClicado) return;
       const target = botonClicado.getAttribute('data-target');
-      
+
       if (target === 'curso-1' || target === 'curso-2') {
-        openCourse(target);
+        openCourse(target, true);
       } else {
-        openDirectory(target);
+        openDirectory(target, true);
       }
     });
   });
 
   if (btnBackFiles) btnBackFiles.addEventListener('click', closeDirectory);
-  btnsBackToRoot.forEach(btn => btn.addEventListener('click', closeToRoot));
+  btnsBackToRoot.forEach(btn => btn.addEventListener('click', () => closeToRoot(true)));
 }
 
-function openCourse(courseId) {
+function setupHistoryNavigation() {
+  window.addEventListener('popstate', () => {
+    const params = new URLSearchParams(window.location.search);
+    const cat = params.get('cat');
+    if (cat) {
+      navigateByCategory(cat, false);
+    } else {
+      closeToRoot(false);
+    }
+  });
+}
+
+function navigateByCategory(cat, pushState = false) {
+  const lower = cat.toLowerCase();
+  if (lower === 'curso-1' || lower === '1asir') {
+    openCourse('curso-1', pushState);
+  } else if (lower === 'curso-2' || lower === '2asir') {
+    openCourse('curso-2', pushState);
+  } else {
+    openDirectory(lower, pushState);
+  }
+}
+
+function openCourse(courseId, pushState = true) {
   currentCourseContext = courseId;
   const viewRoot = document.getElementById('view-root');
   const viewC1 = document.getElementById('view-curso-1');
@@ -261,6 +210,8 @@ function openCourse(courseId) {
   const viewFiles = document.getElementById('files-view');
 
   if (viewRoot) viewRoot.style.display = 'none';
+  if (viewC1) viewC1.style.display = 'none';
+  if (viewC2) viewC2.style.display = 'none';
   if (viewFiles) viewFiles.style.display = 'none';
 
   const dirName = courseId === 'curso-1' ? '1_asir' : '2_asir';
@@ -281,10 +232,12 @@ function openCourse(courseId) {
   }
 
   updateFolderIcons();
-  window.history.pushState({}, document.title, window.location.pathname + `?cat=${courseId}#practicas`);
+  if (pushState) {
+    window.history.pushState({}, document.title, window.location.pathname + `?cat=${courseId}#practicas`);
+  }
 }
 
-function closeToRoot() {
+function closeToRoot(pushState = true) {
   currentCourseContext = 'root';
   const viewRoot = document.getElementById('view-root');
   const viewC1 = document.getElementById('view-curso-1');
@@ -310,10 +263,12 @@ function closeToRoot() {
   }
 
   updateFolderIcons();
-  window.history.pushState({}, document.title, window.location.pathname + '#practicas');
+  if (pushState) {
+    window.history.pushState({}, document.title, window.location.pathname + '#practicas');
+  }
 }
 
-function openDirectory(categoria) {
+function openDirectory(categoria, pushState = true) {
   const viewRoot = document.getElementById('view-root');
   const viewC1 = document.getElementById('view-curso-1');
   const viewC2 = document.getElementById('view-curso-2');
@@ -355,13 +310,15 @@ function openDirectory(categoria) {
   }
 
   renderGrid(categoria);
-  window.history.pushState({}, document.title, window.location.pathname + `?cat=${categoria}#practicas`);
+  if (pushState) {
+    window.history.pushState({}, document.title, window.location.pathname + `?cat=${categoria}#practicas`);
+  }
 }
 
 function closeDirectory() {
-  if (currentCourseContext === 'curso-1') openCourse('curso-1');
-  else if (currentCourseContext === 'curso-2') openCourse('curso-2');
-  else closeToRoot();
+  if (currentCourseContext === 'curso-1') openCourse('curso-1', true);
+  else if (currentCourseContext === 'curso-2') openCourse('curso-2', true);
+  else closeToRoot(true);
 }
 
 /* ==========================================================================
@@ -369,7 +326,7 @@ function closeDirectory() {
    ========================================================================== */
 function updateFolderIcons() {
   const folders = document.querySelectorAll('.folder-btn');
-  
+
   if (!document.getElementById('estilos-anim-carpetas')) {
     const style = document.createElement('style');
     style.id = 'estilos-anim-carpetas';
@@ -405,7 +362,7 @@ function updateFolderIcons() {
       btn.classList.add('has-practices');
       const maxVisualPapers = Math.min(count, 5);
       let papersHTML = '';
-      
+
       for (let i = maxVisualPapers - 1; i >= 0; i--) {
         if (isCourseFolder) {
           papersHTML += `<g class="folder-paper-hover" style="--depth: ${i}; transition-delay: ${0.03 * i}s;"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" fill="#93c5fd" transform="translate(5, 4) scale(0.6)"/></g>`;
@@ -443,30 +400,54 @@ function setupTypingStyles() {
 }
 
 function typeCommand(element, prefixHTML, commandText, speed = 30, callback = null) {
-  if(element.typeTimeout) clearTimeout(element.typeTimeout);
+  if (element.typeTimeout) clearTimeout(element.typeTimeout);
   element.innerHTML = prefixHTML + '<span class="typing-text"></span><span class="blinking-cursor"></span>';
   const textContainer = element.querySelector('.typing-text');
   let i = 0;
-  function type() { if (i < commandText.length) { textContainer.textContent += commandText.charAt(i); i++; element.typeTimeout = setTimeout(type, speed); } else { if (callback) callback(); } }
+  function type() {
+    if (i < commandText.length) {
+      textContainer.textContent += commandText.charAt(i);
+      i++;
+      element.typeTimeout = setTimeout(type, speed);
+    } else if (callback) {
+      callback();
+    }
+  }
   type();
 }
 
 function typeTextSimple(element, text, speed = 20) {
-  if(element.typeTimeout) clearTimeout(element.typeTimeout);
+  if (element.typeTimeout) clearTimeout(element.typeTimeout);
   element.innerHTML = '<span class="typing-text"></span><span class="blinking-cursor" style="width:6px; height:0.9em; background-color: currentColor;"></span>';
   const textContainer = element.querySelector('.typing-text');
   let i = 0;
-  function type() { if (i < text.length) { textContainer.textContent += text.charAt(i); i++; element.typeTimeout = setTimeout(type, speed); } }
+  function type() {
+    if (i < text.length) {
+      textContainer.textContent += text.charAt(i);
+      i++;
+      element.typeTimeout = setTimeout(type, speed);
+    }
+  }
   type();
 }
 
-function setupTransitionStyles() { }
-
 function setupWindowButtonsStyles() {
   if (!document.getElementById('estilos-botones-ventana')) {
+    const isPractica = new URLSearchParams(window.location.search).has('id');
     const style = document.createElement('style');
     style.id = 'estilos-botones-ventana';
-    style.textContent = `.terminal-titlebar .tb-dot, .panel-header .dot { display: flex !important; align-items: center; justify-content: center; transition: transform 0.2s cubic-bezier(0.25, 0.8, 0.25, 1); position: relative; } @keyframes gentle-pulse { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.4); } 70% { box-shadow: 0 0 0 4px rgba(255,255,255,0); } 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); } } .terminal-titlebar .tb-dot.y, .panel-header .dot.yellow, .terminal-titlebar .tb-dot.g, .panel-header .dot.green { animation: gentle-pulse 2s infinite ease-in-out; } .terminal-titlebar .tb-dot::after, .panel-header .dot::after { opacity: 0.65; color: rgba(0, 0, 0, 0.8); font-size: 8px; font-weight: 900; font-family: system-ui, -apple-system, sans-serif; transition: opacity 0.2s ease, font-size 0.2s ease; position: absolute; pointer-events: none; } .terminal-titlebar .tb-dot:hover::after, .panel-header .dot:hover::after { opacity: 1; font-size: 9px; } .tb-dot.r::after, .dot.red::after { content: '✕'; font-size: 8px; } .tb-dot.y::after, .dot.yellow::after { content: '◄'; font-size: 7px; margin-right: 1px; } .tb-dot.g::after, .dot.green::after { content: '►'; font-size: 7px; margin-left: 1px; } .terminal-titlebar .tb-dot:hover, .panel-header .dot:hover { transform: scale(1.3) !important; filter: brightness(1.2); z-index: 10; animation: none; }`;
+    style.textContent = `
+      .terminal-titlebar .tb-dot, .panel-header .dot { display: flex !important; align-items: center; justify-content: center; transition: transform 0.2s cubic-bezier(0.25, 0.8, 0.25, 1); position: relative; }
+      .terminal-titlebar .tb-dot.r::after, .panel-header .dot.red::after { content: '✕'; opacity: 0.65; color: rgba(0, 0, 0, 0.8); font-size: 8px; font-weight: 900; font-family: system-ui, -apple-system, sans-serif; position: absolute; pointer-events: none; }
+      .terminal-titlebar .tb-dot.r:hover, .panel-header .dot.red:hover { transform: scale(1.3) !important; filter: brightness(1.2); z-index: 10; }
+      ${isPractica ? `
+        @keyframes gentle-pulse { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.4); } 70% { box-shadow: 0 0 0 4px rgba(255,255,255,0); } 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); } }
+        .terminal-titlebar .tb-dot.y, .panel-header .dot.yellow, .terminal-titlebar .tb-dot.g, .panel-header .dot.green { animation: gentle-pulse 2s infinite ease-in-out; }
+        .terminal-titlebar .tb-dot.y::after, .panel-header .dot.yellow::after { content: '◄'; opacity: 0.65; color: rgba(0, 0, 0, 0.8); font-size: 7px; font-weight: 900; margin-right: 1px; position: absolute; pointer-events: none; }
+        .terminal-titlebar .tb-dot.g::after, .panel-header .dot.green::after { content: '►'; opacity: 0.65; color: rgba(0, 0, 0, 0.8); font-size: 7px; font-weight: 900; margin-left: 1px; position: absolute; pointer-events: none; }
+        .terminal-titlebar .tb-dot.y:hover, .panel-header .dot.yellow:hover, .terminal-titlebar .tb-dot.g:hover, .panel-header .dot.green:hover { transform: scale(1.3) !important; filter: brightness(1.2); z-index: 10; animation: none; }
+      ` : ''}
+    `;
     document.head.appendChild(style);
   }
 }
@@ -487,8 +468,12 @@ function setupSearch() {
     modal.innerHTML = `<div class="search-container"><div class="search-header"><span style="color: #4ade80;">pedrooliver@asir</span>:<span style="color: #60a5fa;">~</span>$ find . -name<input type="text" id="search-input" placeholder='"termino_a_buscar"...' autocomplete="off"></div><div id="search-results" class="search-results"></div></div>`;
     document.body.appendChild(modal);
   }
-  const searchModal = document.getElementById('search-modal'); const searchInput = document.getElementById('search-input'); const searchResults = document.getElementById('search-results'); const searchToggle = document.getElementById('search-toggle');
-  let searchHistory = JSON.parse(localStorage.getItem('bash_history')) || []; let historyIndex = searchHistory.length;
+  const searchModal = document.getElementById('search-modal');
+  const searchInput = document.getElementById('search-input');
+  const searchResults = document.getElementById('search-results');
+  const searchToggle = document.getElementById('search-toggle');
+  let searchHistory = JSON.parse(localStorage.getItem('bash_history')) || [];
+  let historyIndex = searchHistory.length;
 
   const openSearch = () => { searchModal.classList.add('active'); searchInput.value = ''; searchResults.innerHTML = ''; historyIndex = searchHistory.length; setTimeout(() => searchInput.focus(), 100); };
   const closeSearch = () => { searchModal.classList.remove('active'); searchInput.blur(); };
@@ -505,9 +490,11 @@ function setupSearch() {
       e.preventDefault(); const val = searchInput.value.trim();
       if (val && searchHistory[searchHistory.length - 1] !== val) { searchHistory.push(val); if (searchHistory.length > 50) searchHistory.shift(); localStorage.setItem('bash_history', JSON.stringify(searchHistory)); }
       historyIndex = searchHistory.length; const firstResult = searchResults.querySelector('a'); if (firstResult) firstResult.click();
-    } 
-    else if (e.key === 'ArrowUp') { e.preventDefault(); if (searchHistory.length > 0 && historyIndex > 0) { historyIndex--; searchInput.value = searchHistory[historyIndex]; searchInput.dispatchEvent(new Event('input')); } } 
-    else if (e.key === 'ArrowDown') { e.preventDefault(); if (historyIndex < searchHistory.length - 1) { historyIndex++; searchInput.value = searchHistory[historyIndex]; searchInput.dispatchEvent(new Event('input')); } else if (historyIndex === searchHistory.length - 1) { historyIndex++; searchInput.value = ''; searchInput.dispatchEvent(new Event('input')); } }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault(); if (searchHistory.length > 0 && historyIndex > 0) { historyIndex--; searchInput.value = searchHistory[historyIndex]; searchInput.dispatchEvent(new Event('input')); }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault(); if (historyIndex < searchHistory.length - 1) { historyIndex++; searchInput.value = searchHistory[historyIndex]; searchInput.dispatchEvent(new Event('input')); } else if (historyIndex === searchHistory.length - 1) { historyIndex++; searchInput.value = ''; searchInput.dispatchEvent(new Event('input')); }
+    }
   });
 
   searchInput.addEventListener('input', (e) => {
@@ -518,13 +505,13 @@ function setupSearch() {
     const categoriasNombres = Object.keys(safeCatLabel);
     const matchesCat = categoriasNombres.filter(c => c.toLowerCase().startsWith(query) || safeCatLabel[c].toLowerCase().includes(query));
 
-    matchesCat.forEach(cat => { html += `<a href="${homePath}?cat=${cat}#practicas" class="search-result-item" onclick="setTimeout(()=>window.location.reload(), 50)"><svg class="search-result-icon" viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" fill="#3b82f6"/></svg><div class="search-result-info"><span class="search-result-title">Directorio: ${safeCatLabel[cat]}</span><span class="search-result-path">cd ~/${cat}</span></div></a>`; });
-    
+    matchesCat.forEach(cat => { html += `<a href="${homePath}?cat=${cat}#practicas" class="search-result-item"><svg class="search-result-icon" viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" fill="#3b82f6"/></svg><div class="search-result-info"><span class="search-result-title">Directorio: ${safeCatLabel[cat]}</span><span class="search-result-path">cd ~/${cat}</span></div></a>`; });
+
     if (typeof PRACTICAS !== 'undefined') {
       const matchesPrac = PRACTICAS.filter(p => p.titulo.toLowerCase().includes(query) || (p.tags && p.tags.some(t => t.toLowerCase().includes(query))));
       matchesPrac.forEach(p => { const extension = p.extension || '.pdf'; const nombreArchivo = p.filename || p.id; html += `<a href="${pathPrefix}practica?id=${p.id}" class="search-result-item"><svg class="search-result-icon" viewBox="0 0 24 24" fill="#cbd5e1"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg><div class="search-result-info"><span class="search-result-title">${p.titulo}</span><span class="search-result-path">~/${p.categoria}/${nombreArchivo}${extension}</span></div></a>`; });
     }
-    
+
     if (html === '') html = '<div style="padding: 20px; color: #64748b; text-align: center; font-family: var(--mono);">0 coincidencias encontradas en el sistema.</div>';
     searchResults.innerHTML = html;
   });
@@ -559,7 +546,13 @@ function setupSidebar() {
   if (toggleBtn && sidebar) {
     toggleBtn.addEventListener('click', () => { sidebar.classList.toggle('open'); sidebar.classList.toggle('active'); });
     const closeSidebarBtn = sidebar.querySelector('.terminal-titlebar .tb-dot.r');
-    if (closeSidebarBtn) closeSidebarBtn.addEventListener('click', () => { sidebar.classList.remove('open'); sidebar.classList.remove('active'); });
+    if (closeSidebarBtn) {
+      closeSidebarBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sidebar.classList.remove('open');
+        sidebar.classList.remove('active');
+      });
+    }
   }
 }
 
@@ -569,11 +562,11 @@ function setupSidebar() {
 function renderGrid(filtro) {
   const grid = document.getElementById('practice-grid');
   if (!grid || typeof PRACTICAS === 'undefined') return;
-  grid.innerHTML = ''; 
+  grid.innerHTML = '';
   const datosFiltrados = filtro === 'todas' ? PRACTICAS : PRACTICAS.filter(p => p.categoria && p.categoria.toLowerCase() === filtro.toLowerCase());
-  
+
   if (datosFiltrados.length === 0) { grid.innerHTML = '<div class="loading-state">El directorio está vacío...</div>'; return; }
-  
+
   if (!document.getElementById('estilos-archivos-grid')) {
     const styleG = document.createElement('style'); styleG.id = 'estilos-archivos-grid';
     styleG.textContent = `.file-item-desktop { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; width: 100px; text-decoration: none; gap: 10px; padding: 10px; border-radius: 8px; transition: all 0.2s ease; } .file-item-desktop:hover { background: rgba(255,255,255,0.05); transform: translateY(-4px); } .file-icon-svg { transition: transform 0.2s ease; } .file-item-desktop:hover .file-icon-svg { transform: scale(1.1); } .file-name-desktop { color: #cbd5e1; font-family: var(--mono); font-size: 0.8rem; text-align: center; word-wrap: break-word; word-break: break-word; line-height: 1.3; transition: color 0.2s; } .file-item-desktop:hover .file-name-desktop { color: #f8fafc; }`;
@@ -584,9 +577,9 @@ function renderGrid(filtro) {
   let html = '';
 
   datosFiltrados.forEach(p => {
-    const nombreArchivo = p.filename || p.id; const extension = p.extension || '.pdf'; 
+    const nombreArchivo = p.filename || p.id; const extension = p.extension || '.pdf';
     html += `
-      <a href="/practicas/practica?id=${p.id}" class="file-item-desktop" onclick="openFileAnim(event, this.href)">
+      <a href="/practicas/practica?id=${p.id}" class="file-item-desktop">
         <svg class="file-icon-svg" viewBox="0 0 24 24" width="60" height="60">
           <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6z" fill="#e2e8f0"/>
           <path d="M13 2v6h6L13 2z" fill="#cbd5e1"/>
@@ -600,11 +593,13 @@ function renderGrid(filtro) {
 }
 
 /* ==========================================================================
-   PRÁCTICA INDIVIDUAL
+   PRÁCTICA INDIVIDUAL + BOTONES ANTERIOR / SIGUIENTE
    ========================================================================== */
 function renderSinglePractica(id) {
   if (typeof PRACTICAS === 'undefined') return;
-  const practica = PRACTICAS.find(p => p.id === id);
+  const currentIndex = PRACTICAS.findIndex(p => p.id === id);
+  const practica = currentIndex !== -1 ? PRACTICAS[currentIndex] : null;
+
   if (!practica) {
     const container = document.querySelector('main') || document.body;
     container.innerHTML = '<div style="text-align:center; padding: 100px 20px;"><h1 style="color:#ef4444;">Error 404</h1><p>El fichero solicitado no existe en el sistema.</p><a href="/" style="color:#60a5fa; text-decoration:none;">cd .. (volver al inicio)</a></div>';
@@ -612,47 +607,96 @@ function renderSinglePractica(id) {
   }
 
   document.title = practica.titulo + " — La SectASIR";
-  const tituloEl = document.getElementById('practica-titulo'); const contenidoEl = document.getElementById('practica-contenido'); const fechaEl = document.getElementById('practica-fecha'); const tagsEl = document.getElementById('practica-tags');
+  const tituloEl = document.getElementById('practica-titulo');
+  const contenidoEl = document.getElementById('practica-contenido');
+  const fechaEl = document.getElementById('practica-fecha');
+  const tagsEl = document.getElementById('practica-tags');
 
   if (tituloEl) typeTextSimple(tituloEl, practica.titulo, 20);
   if (contenidoEl) contenidoEl.innerHTML = practica.contenidoHTML;
 
-  const nombreReal = practica.filename || practica.id; const extensionReal = practica.extension || '.md';
-  document.querySelectorAll('.terminal-titlebar').forEach(tb => { tb.querySelectorAll('span, div').forEach(span => { if (span.textContent.toLowerCase().includes('cat ')) { typeTextSimple(span, `cat ${nombreReal}${extensionReal}`, 30); } }); });
+  const nombreReal = practica.filename || practica.id;
+  const extensionReal = practica.extension || '.md';
+  document.querySelectorAll('.terminal-titlebar').forEach(tb => {
+    tb.querySelectorAll('span, div').forEach(span => {
+      if (span.textContent.toLowerCase().includes('cat ')) {
+        typeTextSimple(span, `cat ${nombreReal}${extensionReal}`, 30);
+      }
+    });
+  });
 
   if (fechaEl && practica.fecha) fechaEl.innerHTML = practica.fecha;
   if (tagsEl && practica.tags) tagsEl.innerHTML = practica.tags.map(t => `<span class="stack-tag">${t}</span>`).join('');
 
   const safeCategory = practica.categoria ? practica.categoria.toLowerCase() : 'todas';
   const urlRetorno = `/?cat=${safeCategory}#practicas`;
-  
-  const closeBtns = document.querySelectorAll('#close-terminal-btn, .terminal-window .tb-dot.r, .terminal-window .dot.red, .terminal-titlebar .tb-dot.r, .terminal-titlebar .dot.red');
+
+  // Botón Rojo (Cerrar)
+  const closeBtns = document.querySelectorAll('#close-terminal-btn, .terminal-window .tb-dot.r, .terminal-window .dot.red');
   const btnBack = document.getElementById('btn-back-to-folder');
-  
-  function closePracticaAnim(e) {
-    if(e) e.preventDefault();
+
+  function closePractica(e) {
+    if (e) e.preventDefault();
     if (typeof window.limpiarIndiceFlotante === 'function') window.limpiarIndiceFlotante();
-    window.closeFileAnim(e, urlRetorno); // Usa el nuevo efecto circular al cerrar
+    window.location.href = urlRetorno;
   }
 
-  if (closeBtns.length > 0) closeBtns.forEach(btn => { btn.title = "Cerrar práctica"; btn.style.cursor = 'pointer'; btn.addEventListener('click', closePracticaAnim); });
-  if (btnBack) { btnBack.href = urlRetorno; btnBack.addEventListener('click', closePracticaAnim); }
+  closeBtns.forEach(btn => {
+    if (btn.closest('.site-sidebar')) return;
+    btn.title = "Cerrar práctica";
+    btn.style.cursor = 'pointer';
+    btn.addEventListener('click', closePractica);
+  });
+  if (btnBack) {
+    btnBack.href = urlRetorno;
+    btnBack.addEventListener('click', closePractica);
+  }
+
+  // Botones Amarillo (Anterior) y Verde (Siguiente)
+  const prevIndex = (currentIndex - 1 + PRACTICAS.length) % PRACTICAS.length;
+  const nextIndex = (currentIndex + 1) % PRACTICAS.length;
+  const prevPractica = PRACTICAS[prevIndex];
+  const nextPractica = PRACTICAS[nextIndex];
+
+  const prevBtns = document.querySelectorAll('.terminal-window .tb-dot.y, .terminal-window .dot.yellow');
+  const nextBtns = document.querySelectorAll('.terminal-window .tb-dot.g, .terminal-window .dot.green');
+
+  prevBtns.forEach(btn => {
+    if (btn.closest('.site-sidebar')) return;
+    btn.title = `Anterior: ${prevPractica.titulo}`;
+    btn.style.cursor = 'pointer';
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      window.location.href = `/practicas/practica?id=${prevPractica.id}`;
+    });
+  });
+
+  nextBtns.forEach(btn => {
+    if (btn.closest('.site-sidebar')) return;
+    btn.title = `Siguiente: ${nextPractica.titulo}`;
+    btn.style.cursor = 'pointer';
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      window.location.href = `/practicas/practica?id=${nextPractica.id}`;
+    });
+  });
 }
 
 function setupGenericCloseButtons() {
   const params = new URLSearchParams(window.location.search);
   if (params.get('id')) return;
-  const genericCloseBtns = document.querySelectorAll('#close-terminal-btn, .terminal-window .tb-dot.r, .terminal-titlebar .tb-dot.r, .terminal-window .dot.red');
+
+  const genericCloseBtns = document.querySelectorAll('#close-terminal-btn, .terminal-window .tb-dot.r, .terminal-window .dot.red');
   const homePath = '/';
-  
+
   genericCloseBtns.forEach(closeBtn => {
-    if (closeBtn.closest('.hero')) return;
+    if (closeBtn.closest('.hero') || closeBtn.closest('.site-sidebar')) return;
     if (closeBtn.dataset.closeBound) return;
     closeBtn.dataset.closeBound = 'true';
     closeBtn.style.cursor = 'pointer';
     closeBtn.addEventListener('click', (e) => {
       e.preventDefault();
-      window.closeFileAnim(e, homePath); // Usa el nuevo efecto circular al cerrar
+      window.location.href = homePath;
     });
   });
 }
