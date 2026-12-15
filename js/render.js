@@ -2,6 +2,7 @@ let currentCourseContext = 'root'; // 'root', 'curso-1', o 'curso-2'
 
 document.addEventListener('DOMContentLoaded', () => {
   setupWindowButtonsStyles();
+  setupTransitionStyles();
   setupTypingStyles();
   setupSidebar();
   renderSidebar();
@@ -55,6 +56,11 @@ document.addEventListener('DOMContentLoaded', () => {
 /* Evita que la página quede congelada o con elementos invisibles al volver atrás (bfcache) */
 window.addEventListener('pageshow', () => {
   document.querySelectorAll('.circular-overlay').forEach(el => el.remove());
+  document.querySelectorAll('.terminal-window').forEach(win => {
+    win.classList.remove('minimize-animation', 'flip-out-next', 'flip-out-prev');
+    win.style.opacity = '';
+    win.style.transform = '';
+  });
   document.querySelectorAll('a, .file-item-desktop').forEach(el => {
     if (el.style.opacity === '0') {
       el.style.opacity = '1';
@@ -64,8 +70,39 @@ window.addEventListener('pageshow', () => {
 });
 
 /* ==========================================================================
-   TRANSICIONES LIMPIAS (SIN BLOQUEOS)
+   TRANSICIONES DE VENTANA (GIRO 3D TIPO PÁGINA DE LIBRO)
    ========================================================================== */
+function setupTransitionStyles() {
+  if (!document.getElementById('estilos-flip-3d')) {
+    const style = document.createElement('style');
+    style.id = 'estilos-flip-3d';
+    style.textContent = `
+      .section .wrap { perspective: 1400px; }
+      @keyframes flipOutNext {
+        0% { transform: rotateY(0deg); opacity: 1; }
+        100% { transform: rotateY(-90deg); opacity: 0; }
+      }
+      @keyframes flipInNext {
+        0% { transform: rotateY(90deg); opacity: 0; }
+        100% { transform: rotateY(0deg); opacity: 1; }
+      }
+      @keyframes flipOutPrev {
+        0% { transform: rotateY(0deg); opacity: 1; }
+        100% { transform: rotateY(90deg); opacity: 0; }
+      }
+      @keyframes flipInPrev {
+        0% { transform: rotateY(-90deg); opacity: 0; }
+        100% { transform: rotateY(0deg); opacity: 1; }
+      }
+      .flip-out-next { animation: flipOutNext 0.28s ease-in forwards; transform-origin: left center; }
+      .flip-in-next  { animation: flipInNext 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; transform-origin: right center; }
+      .flip-out-prev { animation: flipOutPrev 0.28s ease-in forwards; transform-origin: right center; }
+      .flip-in-prev  { animation: flipInPrev 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; transform-origin: left center; }
+    `;
+    document.head.appendChild(style);
+  }
+}
+
 window.openFileAnim = function(event, url) {
   if (event) event.preventDefault();
   window.location.href = url;
@@ -73,7 +110,14 @@ window.openFileAnim = function(event, url) {
 
 window.closeFileAnim = function(event, url) {
   if (event) event.preventDefault();
-  window.location.href = url || '/';
+  const mainWin = document.querySelector('main .terminal-window, .section .terminal-window:not(.site-sidebar .terminal-window)');
+  if (mainWin) {
+    mainWin.classList.remove('maximize-animation', 'flip-in-next', 'flip-in-prev');
+    mainWin.classList.add('minimize-animation');
+    setTimeout(() => { window.location.href = url || '/'; }, 320);
+  } else {
+    window.location.href = url || '/';
+  }
 };
 
 /* ==========================================================================
@@ -593,7 +637,7 @@ function renderGrid(filtro) {
 }
 
 /* ==========================================================================
-   PRÁCTICA INDIVIDUAL + BOTONES ANTERIOR / SIGUIENTE
+   PRÁCTICA INDIVIDUAL + GIRO 3D + CIERRE ANIMADO
    ========================================================================== */
 function renderSinglePractica(id) {
   if (typeof PRACTICAS === 'undefined') return;
@@ -630,15 +674,31 @@ function renderSinglePractica(id) {
 
   const safeCategory = practica.categoria ? practica.categoria.toLowerCase() : 'todas';
   const urlRetorno = `/?cat=${safeCategory}#practicas`;
+  const mainWin = document.querySelector('main .terminal-window, .section .terminal-window:not(.site-sidebar .terminal-window)');
 
-  // Botón Rojo (Cerrar)
+  // Animación de entrada: giro 3D si viene de anterior/siguiente, o maximizar si viene de carpeta
+  const flipDir = sessionStorage.getItem('pageFlipDir');
+  sessionStorage.removeItem('pageFlipDir');
+  if (mainWin) {
+    if (flipDir === 'next') mainWin.classList.add('flip-in-next');
+    else if (flipDir === 'prev') mainWin.classList.add('flip-in-prev');
+    else mainWin.classList.add('maximize-animation');
+  }
+
+  // Botón Rojo (Cerrar con animación de minimizar)
   const closeBtns = document.querySelectorAll('#close-terminal-btn, .terminal-window .tb-dot.r, .terminal-window .dot.red');
   const btnBack = document.getElementById('btn-back-to-folder');
 
   function closePractica(e) {
     if (e) e.preventDefault();
     if (typeof window.limpiarIndiceFlotante === 'function') window.limpiarIndiceFlotante();
-    window.location.href = urlRetorno;
+    if (mainWin) {
+      mainWin.classList.remove('maximize-animation', 'flip-in-next', 'flip-in-prev');
+      mainWin.classList.add('minimize-animation');
+      setTimeout(() => { window.location.href = urlRetorno; }, 320);
+    } else {
+      window.location.href = urlRetorno;
+    }
   }
 
   closeBtns.forEach(btn => {
@@ -652,7 +712,7 @@ function renderSinglePractica(id) {
     btnBack.addEventListener('click', closePractica);
   }
 
-  // Botones Amarillo (Anterior) y Verde (Siguiente)
+  // Botones Amarillo (Anterior) y Verde (Siguiente) con giro 3D
   const prevIndex = (currentIndex - 1 + PRACTICAS.length) % PRACTICAS.length;
   const nextIndex = (currentIndex + 1) % PRACTICAS.length;
   const prevPractica = PRACTICAS[prevIndex];
@@ -667,7 +727,14 @@ function renderSinglePractica(id) {
     btn.style.cursor = 'pointer';
     btn.addEventListener('click', (e) => {
       e.preventDefault();
-      window.location.href = `/practicas/practica?id=${prevPractica.id}`;
+      sessionStorage.setItem('pageFlipDir', 'prev');
+      if (mainWin) {
+        mainWin.classList.remove('maximize-animation', 'flip-in-next', 'flip-in-prev');
+        mainWin.classList.add('flip-out-prev');
+        setTimeout(() => { window.location.href = `/practicas/practica?id=${prevPractica.id}`; }, 260);
+      } else {
+        window.location.href = `/practicas/practica?id=${prevPractica.id}`;
+      }
     });
   });
 
@@ -677,7 +744,14 @@ function renderSinglePractica(id) {
     btn.style.cursor = 'pointer';
     btn.addEventListener('click', (e) => {
       e.preventDefault();
-      window.location.href = `/practicas/practica?id=${nextPractica.id}`;
+      sessionStorage.setItem('pageFlipDir', 'next');
+      if (mainWin) {
+        mainWin.classList.remove('maximize-animation', 'flip-in-next', 'flip-in-prev');
+        mainWin.classList.add('flip-out-next');
+        setTimeout(() => { window.location.href = `/practicas/practica?id=${nextPractica.id}`; }, 260);
+      } else {
+        window.location.href = `/practicas/practica?id=${nextPractica.id}`;
+      }
     });
   });
 }
@@ -696,7 +770,13 @@ function setupGenericCloseButtons() {
     closeBtn.style.cursor = 'pointer';
     closeBtn.addEventListener('click', (e) => {
       e.preventDefault();
-      window.location.href = homePath;
+      const win = closeBtn.closest('.terminal-window');
+      if (win) {
+        win.classList.add('minimize-animation');
+        setTimeout(() => { window.location.href = homePath; }, 320);
+      } else {
+        window.location.href = homePath;
+      }
     });
   });
 }
