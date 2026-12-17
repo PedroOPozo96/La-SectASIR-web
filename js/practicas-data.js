@@ -514,7 +514,6 @@ sudo chown oracle:oinstall /opt/oracle/product/21c/dbhome_1/sqlplus/admin/glogin
       <p>Y aquí tenemos los resultados de las pruebas utilizando el esquema recién creado y verificando la funcionalidad de PL/SQL:</p>
 
       <img src="../img/oracle/oracle-15-test.png" alt="Pruebas de conexión y PL/SQL" style="max-width: 100%; border-radius: 8px; border: 1px solid var(--border); margin: 15px 0;">
-
     `
   },
 
@@ -844,16 +843,11 @@ R5-POP(config-if)#ip access-group 101 out</code></pre>
     `
   },
 
-
   /**
    * ============================================================
-   * 6. PRÁCTICA PROTOCOLO HTTP
+   * 6. PRÁCTICA: PROTOCOLO HTTP
    * ============================================================
    */
-
-
-
-
   {
     id: "protocolo-http",
     titulo: "Práctica de Protocolo HTTP e Infraestructura Web",
@@ -862,6 +856,7 @@ R5-POP(config-if)#ip access-group 101 out</code></pre>
     extension: ".md",
     fecha: "Noviembre 2025",
     tags: ["Nginx", "HAProxy", "Docker", "LXC", "Proxy Inverso"],
+    resumen: "Implementación de una infraestructura HTTP completa con aplicaciones Docker, autenticación básica, balanceo de carga con HAProxy y proxy inverso Nginx.",
     contenidoHTML: `
       <h2>1. Introducción</h2>
       <p>Esta práctica implementa una infraestructura HTTP completa que incluye:</p>
@@ -944,8 +939,463 @@ for i in {1..10}; do curl -s http://app.pedro.org | grep "Servidor:"; done</code
       <h2>6. Conclusiones</h2>
       <p>La infraestructura cumple con todos los objetivos planteados: desde la resolución de dominios en un entorno aislado hasta la coexistencia de servicios estáticos, dinámicos (PHP-FPM) y contenedorizados, todo orquestado detrás de proxies inversos y balanceadores de carga.</p>
     `
+  },
+
+  /**
+   * ============================================================
+   * 7. PRÁCTICA: DESPLIEGUE DJANGO
+   * ============================================================
+   */
+  {
+    id: "django-dev-prod-completo",
+    titulo: "Despliegue Integral de Django: De Desarrollo a Producción",
+    categoria: "iaw",
+    filename: "deploy-django",
+    extension: ".md",
+    fecha: "Octubre 2026",
+    tags: ["Django", "Python", "Apache2", "uWSGI", "Nginx", "MariaDB", "SSL"],
+    resumen: "Documentación completa del ciclo de vida de una aplicación Django: desde la configuración inicial en desarrollo con SQLite y Apache2, hasta su migración a un VPS en producción utilizando uWSGI, proxy inverso con Nginx, MariaDB y certificados HTTPS.",
+    contenidoHTML: `
+      <h2 style="color: #4ade80;">PARTE 1: Entorno de Desarrollo (Apache2 y SQLite)</h2>
+      <p>El proyecto se inicializa clonando el repositorio y aislando las dependencias mediante la creación de un entorno virtual con <code>python3 -m venv venv</code> y su posterior activación con <code>source venv/bin/activate</code>. Las librerías necesarias se instalan utilizando <code>pip install -r requirements.txt</code>.</p>
+
+      <h3>Base de Datos Local</h3>
+      <ul>
+        <li>El entorno de desarrollo utiliza el motor SQLite por defecto, generando el archivo local <code>db.sqlite3</code>.</li>
+        <li>Las tablas iniciales se estructuran ejecutando el comando <code>python3 manage.py migrate</code>.</li>
+        <li>Para gestionar la aplicación, se crea un perfil de administrador mediante <code>python3 manage.py createsuperuser</code>.</li>
+      </ul>
+
+      <h3>Despliegue en Apache2</h3>
+      <p>El servidor web local se sustenta sobre Apache2 interactuando con Python a través de <code>libapache2-mod-wsgi-py3</code>. En el archivo <code>settings.py</code>, se habilita <code>DEBUG = True</code> y se definen las rutas de los archivos estáticos mediante <code>STATIC_URL = '/static/'</code> y <code>STATIC_ROOT</code>, los cuales se agrupan ejecutando <code>python3 manage.py collectstatic</code>.</p>
+
+<pre style="background: rgba(0,0,0,0.3); padding: 15px; border-radius: 6px; border: 1px solid #334155; overflow-x: auto;"><code style="color: #e2e8f0; font-family: var(--mono); font-size: 0.9em;"># Configuración WSGI en /etc/apache2/sites-available/django_tutorial.conf
+&lt;VirtualHost *:80&gt;
+    ServerAdmin webmaster@localhost
+    ServerName localhost
+    DocumentRoot /home/pedro/django_tutorial
+    WSGIDaemonProcess django_tutorial python-path=/home/pedro/django_tutorial:/home/pedro/venv/lib/python3.13/site-packages
+    WSGIScriptAlias / /home/pedro/django_tutorial/django_tutorial/wsgi.py process-group=django_tutorial
+    Alias /static/ /home/pedro/django_tutorial/static/
+&lt;/VirtualHost&gt;</code></pre>
+
+      <p>El sitio web se habilita mediante <code>sudo a2ensite django_tutorial.conf</code> y <code>sudo a2enmod wsgi</code>. Antes de realizar la migración a producción, se extraen todos los datos almacenados en formato JSON ejecutando <code>python3 manage.py dumpdata > datos_backup.json</code>.</p>
+
+      <h2 style="color: #4ade80; margin-top: 40px;">PARTE 2: Entorno de Producción (VPS)</h2>
+      <p>El despliegue en producción se lleva a cabo en un servidor VPS bajo el hostname <code>perico</code>, con la dirección IP <code>217.154.180.52</code> y resolviendo al dominio <code>django.oliverpozo.es</code>.</p>
+
+      <h3>Migración a MariaDB</h3>
+      <ul>
+        <li>Se instalan los paquetes <code>mysqlclient</code> y el servidor <code>mariadb-server</code>, aplicando medidas de seguridad iniciales con <code>mysql_secure_installation</code>.</li>
+        <li>Se genera la base de datos <code>djangoproyect</code> bajo codificación <code>utf8mb4</code> y se le otorgan privilegios al usuario <code>djangopedro</code>.</li>
+        <li>En la configuración de Django (<code>settings.py</code>), se altera el motor de base de datos a <code>django.db.backends.mysql</code>, se desactiva el modo depuración (<code>DEBUG = False</code>) y se añaden la IP y el dominio a los <code>ALLOWED_HOSTS</code>.</li>
+        <li>Los datos respaldados en desarrollo se inyectan en MySQL mediante <code>python3 manage.py loaddata datos_backup.json</code> tras aplicar las migraciones.</li>
+      </ul>
+
+      <h3>Servidor uWSGI</h3>
+      <p>Para servir la aplicación Python, se configura uWSGI mediante el archivo <code>uwsgi.ini</code> para escuchar las peticiones HTTP en <code>127.0.0.1:8081</code>, reservando así el puerto 8080 que se encuentra ocupado por Docker. El proceso se demoniza creando un servicio en <code>/etc/systemd/system/django_tutorial.service</code> para garantizar su ejecución persistente (<code>Active: active (running)</code>).</p>
+
+      <h3>Proxy Inverso Nginx y Certificados SSL</h3>
+      <p>Nginx se coloca al frente de la arquitectura capturando el tráfico del puerto 80 y reenviándolo a uWSGI a través de la directiva <code>proxy_pass http://127.0.0.1:8081</code>, sirviendo al mismo tiempo los archivos del directorio <code>/static/</code> mediante un <code>alias</code> directo.</p>
+
+<pre style="background: rgba(0,0,0,0.3); padding: 15px; border-radius: 6px; border: 1px solid #334155; overflow-x: auto;"><code style="color: #e2e8f0; font-family: var(--mono); font-size: 0.9em;"># Generación de certificados y configuración HTTPS
+sudo apt install certbot python3-certbot-nginx
+sudo certbot --nginx -d django.oliverpozo.es</code></pre>
+
+      <p>La herramienta Certbot interactúa con Nginx de manera automática, solicitando el certificado a Let's Encrypt y modificando el VirtualHost para forzar la redirección del tráfico HTTP entrante hacia el puerto seguro HTTPS (443).</p>
+    `
+  },
+
+  /**
+   * ============================================================
+   * 8. PRÁCTICA ASO — TAREA 1: COMPILACIÓN EN C CON MAKEFILE
+   * ============================================================
+   */
+  {
+    id: "aso-compilacion-c-makefile",
+    titulo: "Tarea 1: Compilación de Paquete en C usando Makefile",
+    categoria: "aso",
+    filename: "compilacion-c-makefile",
+    extension: ".md",
+    fecha: "Septiembre 2026",
+    tags: ["ASO", "Debian 13", "C", "Makefile", "curl", "Autotools", "ldconfig"],
+    resumen: "Descarga del código fuente de curl en Debian 13, resolución de dependencias de desarrollo, generación del Makefile, compilación con make, ejecución de la suite de tests e instalación con actualización de librerías compartidas.",
+    contenidoHTML: `
+      <h2>1. Preparación de la práctica</h2>
+      <p>Para la realización de esta práctica he decidido hacer una MV sin entorno gráfico para no cargar tanto mi ordenador, además de que este paquete ya lo tenía instalado, así que mejor hacerlo con una máquina limpia.</p>
+
+      <p><strong>Requisitos básicos de la VM:</strong></p>
+      <pre><code>Pedro@Aso:~$ free -h
+               total       usado       libre  compartido   búf/caché  disponible
+Mem:           3,8Gi       362Mi       3,4Gi       4,5Mi       346Mi       3,5Gi
+Inter:         2,6Gi          0B       2,6Gi
+
+Pedro@Aso:~$ lsblk
+NAME   MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS
+sr0     11:0    1 1024M  1 rom  
+vda    254:0    0   50G  0 disk 
+├─vda1 254:1    0 47,4G  0 part /
+├─vda2 254:2    0    1K  0 part 
+└─vda5 254:5    0  2,6G  0 part [SWAP]
+
+Pedro@Aso:~$ lscpu | grep -E "Model name|CPU\\(s\\)|Arquitectura|Architecture"
+Arquitectura:                             x86_64
+CPU(s):                                   2
+Lista de la(s) CPU(s) en línea:           0,1
+CPU(s) del nodo NUMA 0:                   0,1</code></pre>
+
+      <h2>2. Descarga de paquetes</h2>
+      <p>Creamos un directorio <code>~/curl</code> y ahí descargamos los archivos fuente con el comando <code>apt source curl</code>:</p>
+      <pre><code>Pedro@Aso:~/curl$ apt source curl
+NOTA: el empaquetamiento de «curl» se mantiene en el sistema de control de versiones «Git» en:
+https://salsa.debian.org/debian/curl.git
+Utilice:
+git clone https://salsa.debian.org/debian/curl.git
+para obtener las últimas actualizaciones (posiblemente no publicadas aún) del paquete.
+Se necesita descargar 4.326 kB de archivos fuente.
+Des:1 http://deb.debian.org/debian trixie/main curl 8.14.1-2+deb13u5 (dsc) [3.263 B]
+Des:2 http://deb.debian.org/debian trixie/main curl 8.14.1-2+deb13u5 (tar) [4.250 kB]
+Des:3 http://deb.debian.org/debian trixie/main curl 8.14.1-2+deb13u5 (asc) [488 B]
+Des:4 http://deb.debian.org/debian trixie/main curl 8.14.1-2+deb13u5 (diff) [72,3 kB]
+Descargados 4.326 kB en 0s (18,7 MB/s)</code></pre>
+
+      <p>Y veremos todos los paquetes que hemos descargado:</p>
+      <pre><code>Pedro@Aso:~/curl$ ls -l
+total 4236
+drwxrwxr-x 16 pedro pedro    4096 sep 26 20:37 curl-8.14.1
+-rw-r--r--  1 pedro pedro   72312 jul 17 07:39 curl_8.14.1-2+deb13u5.debian.tar.xz
+-rw-r--r--  1 pedro pedro    3263 jul 17 07:39 curl_8.14.1-2+deb13u5.dsc
+-rw-r--r--  1 pedro pedro 4250332 jun  4  2025 curl_8.14.1.orig.tar.gz
+-rw-r--r--  1 pedro pedro     488 jun  4  2025 curl_8.14.1.orig.tar.gz.asc</code></pre>
+
+      <h2>3. Localización del fichero de instalación</h2>
+      <p>Vamos a entrar al directorio <code>curl-8.14.1</code> y veremos todos los ficheros que nos han dado:</p>
+      <pre><code>Pedro@Aso:~/curl/curl-8.14.1$ ls -l
+total 2280
+-rw-rw-r--  1 pedro pedro   44594 jun  4  2025 acinclude.m4
+-rw-rw-r--  1 pedro pedro   45906 jun  4  2025 aclocal.m4
+-rw-rw-r--  1 pedro pedro     438 jun  4  2025 CHANGES.md
+drwxrwxr-x  2 pedro pedro    4096 jun  4  2025 CMake
+-rw-rw-r--  1 pedro pedro   93261 jun  4  2025 CMakeLists.txt
+-rwxrwxr-x  1 pedro pedro    7400 jun  4  2025 compile
+-rwxrwxr-x  1 pedro pedro   49482 jun  4  2025 config.guess
+-rwxrwxr-x  1 pedro pedro   35406 jun  4  2025 config.sub
+-rwxrwxr-x  1 pedro pedro 1344117 jun  4  2025 configure
+-rw-rw-r--  1 pedro pedro  164730 sep 26 20:37 configure.ac
+-rw-rw-r--  1 pedro pedro    1088 jun  4  2025 COPYING
+-rw-rw-r--  1 pedro pedro    4460 sep 26 20:37 curl-config.in
+drwxrwxr-x  6 pedro pedro    4096 jul 12 23:17 debian
+-rwxrwxr-x  1 pedro pedro   23568 jun  4  2025 depcomp
+-rw-rw-r--  1 pedro pedro    1712 jun  4  2025 Dockerfile
+drwxrwxr-x  7 pedro pedro    4096 sep 26 20:37 docs
+drwxrwxr-x  3 pedro pedro    4096 jun  4  2025 include
+-rwxrwxr-x  1 pedro pedro   15358 jun  4  2025 install-sh
+drwxrwxr-x  7 pedro pedro   12288 sep 26 20:37 lib
+-rw-rw-r--  1 pedro pedro    1586 jun  4  2025 libcurl.pc.in
+-rwxrwxr-x  1 pedro pedro  333057 jun  4  2025 ltmain.sh
+drwxrwxr-x  2 pedro pedro    4096 jun  4  2025 m4
+-rw-rw-r--  1 pedro pedro    7160 jun  4  2025 Makefile.am
+-rw-rw-r--  1 pedro pedro   39889 jun  4  2025 Makefile.in
+-rwxrwxr-x  1 pedro pedro    6878 jun  4  2025 missing
+drwxrwxr-x  4 pedro pedro    4096 jun  4  2025 packages
+drwxrwxr-x  5 pedro pedro    4096 jun  4  2025 plan9
+drwxrwxr-x  2 pedro pedro    4096 jun  4  2025 projects
+-rw-rw-r--  1 pedro pedro    1664 jun  4  2025 README
+-rw-rw-r--  1 pedro pedro    4206 jun  4  2025 RELEASE-NOTES
+drwxrwxr-x  2 pedro pedro    4096 sep 26 20:37 scripts
+drwxrwxr-x  2 pedro pedro    4096 sep 26 20:37 src
+drwxrwxr-x 10 pedro pedro    4096 jun  4  2025 tests
+drwxrwxr-x  2 pedro pedro    4096 jun  4  2025 winbuild</code></pre>
+
+      <p>En un primer momento me centré en el fichero <code>README</code>, pero este, a diferencia de otros paquetes que hemos visto en clase, no tiene las instrucciones de compilación del paquete:</p>
+      <pre><code>Pedro@Aso:~/curl/curl-8.14.1$ cat README
+                                  _   _ ____  _
+                              ___| | | |  _ \\| |
+                             / __| | | | |_) | |
+                            | (__| |_| |  _ &lt;| |___
+                             \\___|\\___/|_| \\_\\_____|
+
+README
+
+  Curl is a command line tool for transferring data specified with URL
+  syntax. Find out how to use curl by reading the curl.1 man page or the
+  MANUAL document. Find out how to install Curl by reading the INSTALL
+  document.
+
+  libcurl is the library curl is using to do its job. It is readily
+  available to be used by your software. Read the libcurl.3 man page to
+  learn how.
+
+  You find answers to the most frequent questions we get in the FAQ document.
+
+  Study the COPYING file for distribution terms.
+
+  Those documents and more can be found in the docs/ directory.
+
+CONTACT
+
+  If you have problems, questions, ideas or suggestions, please contact us
+  by posting to a suitable mailing list. See https://curl.se/mail/
+
+  All contributors to the project are listed in the THANKS document.
+
+WEBSITE
+
+  Visit the curl website for the latest news and downloads:
+
+        https://curl.se/
+
+GIT
+
+  To download the latest source code off the GIT server, do this:
+
+    git clone https://github.com/curl/curl.git
+
+  (you will get a directory named curl created, filled with the source code)
+
+SECURITY PROBLEMS
+
+  Report suspected security problems via our HackerOne page and not in public.
+
+    https://hackerone.com/curl
+
+NOTICE
+
+  Curl contains pieces of source code that is Copyright (c) 1998, 1999
+  Kungliga Tekniska Högskolan. This notice is included here to comply with the
+  distribution terms.</code></pre>
+
+      <p>En este fichero encontraremos la línea <code>Find out how to install Curl by reading the INSTALL document</code> y más abajo <code>Those documents and more can be found in the docs/ directory</code>. Esto quiere decir que debemos consultar el fichero <code>INSTALL</code> dentro del directorio <code>docs/</code>:</p>
+      <pre><code>Pedro@Aso:~/curl/curl-8.14.1$ cat docs/INSTALL
+                                  _   _ ____  _
+                              ___| | | |  _ \\| |
+                             / __| | | | |_) | |
+                            | (__| |_| |  _ &lt;| |___
+                             \\___|\\___/|_| \\_\\_____|
+
+                                How To Compile
+
+see INSTALL.md</code></pre>
+
+      <p>Sin embargo, cuando vemos este fichero nos pide que miremos en <code>docs/INSTALL.md</code>.</p>
+
+      <h2>4. Generación del Makefile</h2>
+      <p>Una vez localizado el fichero <code>INSTALL.md</code> entraremos en él usando <code>less</code>, y lo primero que leemos al abrirlo es <strong>Installing Binary Packages</strong>, donde comienza la guía detallada de cómo compilar e instalar este paquete:</p>
+      <pre><code>## Installing Binary Packages
+
+Lots of people download binary distributions of curl and libcurl. This
+document does not describe how to install curl or libcurl using such a binary
+package. This document describes how to compile, build and install curl and
+libcurl from source code.</code></pre>
+
+      <p>A partir de ahí nos encontraremos diferentes métodos de compilar e instalar el paquete dependiendo del sistema operativo que estemos utilizando:</p>
+      <pre><code>## Building using vcpkg
+
+You can download and install curl and libcurl using the vcpkg dependency manager:
+
+    git clone https://github.com/Microsoft/vcpkg.git
+    cd vcpkg
+    ./bootstrap-vcpkg.sh
+    ./vcpkg integrate install
+    vcpkg install curl[tool]
+
+The curl port in vcpkg is kept up to date by Microsoft team members and
+community contributors. If the version is out of date, please create an issue
+or pull request on the vcpkg repository.
+
+## Building from git
+
+If you get your code off a git repository instead of a release tarball, see
+the \`GIT-INFO.md\` file in the root directory for specific instructions on how
+to proceed.</code></pre>
+
+      <p>Nosotros vamos a utilizar la parte de la guía que dice <code># Unix</code> y debemos usar estos cuatro comandos:</p>
+      <pre><code># Unix
+
+A normal Unix installation is made in three or four steps (after you have
+unpacked the source archive):
+
+    ./configure --with-openssl [--with-gnutls --with-wolfssl]
+    make
+    make test (optional)
+    make install</code></pre>
+
+      <p>Antes de empezar deberemos instalar las dependencias necesarias para que el comando <code>./configure --with-openssl</code> genere el <code>Makefile</code> correctamente:</p>
+      <pre><code>Pedro@Aso:~$ sudo apt install -y pkg-config libssl-dev
+Installing:
+  libssl-dev  pkg-config
+
+Installing dependencies:
+  libpkgconf3  pkgconf  pkgconf-bin
+
+Paquetes sugeridos:
+  libssl-doc
+
+Summary:
+  Upgrading: 0, Installing: 5, Removing: 0, Not Upgrading: 0
+  Download size: 3.072 kB
+  Space needed: 16,7 MB / 45,7 GB available
+
+Pedro@Aso:~$ sudo apt install -y libpsl-dev
+Installing:
+  libpsl-dev
+
+Summary:
+  Upgrading: 0, Installing: 1, Removing: 0, Not Upgrading: 0
+  Download size: 77,6 kB
+  Space needed: 216 kB / 45,7 GB available</code></pre>
+
+      <p>Ahora sí procedemos a ejecutar el primer paso de la guía (<code>./configure --with-openssl</code>). Empezará un proceso largo que generará el fichero <code>Makefile</code> y al terminar mostrará por pantalla el resumen con la versión del paquete y las características habilitadas:</p>
+      <pre><code>Pedro@Aso:~/curl/curl-8.14.1$ ./configure --with-openssl
+...
+  curl version:     8.14.1
+  SSL:              enabled (OpenSSL v3+)
+  SSH:              no      (--with-{libssh,libssh2})
+  zlib:             no      (--with-zlib)
+  brotli:           no      (--with-brotli)
+  zstd:             no      (--with-zstd)
+  GSS-API:          no      (--with-gssapi)
+  GSASL:            no      (libgsasl not found)
+  TLS-SRP:          enabled
+  resolver:         POSIX threaded
+  IPv6:             enabled
+  Unix sockets:     enabled
+  IDN:              no      (--with-{libidn2,winidn})
+  Build docs:       enabled (--disable-docs)
+  Build libcurl:    Shared=yes, Static=yes
+  Built-in manual:  enabled
+  --libcurl option: enabled (--disable-libcurl-option)
+  Verbose errors:   enabled (--disable-verbose)
+  Code coverage:    disabled
+  SSPI:             no      (--enable-sspi)
+  ca cert bundle:   /etc/ssl/certs/ca-certificates.crt
+  ca cert path:     /etc/ssl/certs
+  ca cert embed:    no
+  ca fallback:      no
+  LDAP:             no      (--enable-ldap / --with-ldap-lib / --with-lber-lib)
+  LDAPS:            no      (--enable-ldaps)
+  IPFS/IPNS:        enabled
+  RTSP:             enabled</code></pre>
+
+      <p>Si hacemos un <code>ls -l Makefile</code> ya veremos el <code>Makefile</code> creado:</p>
+      <pre><code>Pedro@Aso:~/curl/curl-8.14.1$ ls -l Makefile
+-rw-rw-r-- 1 pedro pedro 39101 sep 27 13:52 Makefile</code></pre>
+
+      <h2>5. Compilación del paquete Curl</h2>
+      <p>Ahora vamos a compilar el paquete usando el comando <code>make</code>. Tras varios minutos y muchas líneas de salida, las últimas líneas confirman que la compilación ha terminado correctamente:</p>
+      <pre><code>Pedro@Aso:~/curl/curl-8.14.1$ make
+Making all in lib
+make[1]: se entra en el directorio '/home/pedro/curl/curl-8.14.1/lib'
+make  all-am
+make[2]: se entra en el directorio '/home/pedro/curl/curl-8.14.1/lib'
+  CC       libcurl_la-altsvc.lo
+  CC       libcurl_la-amigaos.lo
+  CC       libcurl_la-asyn-ares.lo
+  CC       libcurl_la-asyn-base.lo
+  CC       libcurl_la-asyn-thrdd.lo
+  CC       libcurl_la-bufq.lo
+  CC       libcurl_la-bufref.lo
+  CC       libcurl_la-cf-h1-proxy.lo
+  CC       libcurl_la-cf-h2-proxy.lo
+  CC       libcurl_la-cf-haproxy.lo
+  CC       libcurl_la-cf-https-connect.lo
+  CC       libcurl_la-cf-socket.lo
+  CC       libcurl_la-cfilters.lo
+  ...
+make[1]: se sale del directorio '/home/pedro/curl/curl-8.14.1/src'
+Making all in scripts
+make[1]: se entra en el directorio '/home/pedro/curl/curl-8.14.1/scripts'
+make[1]: No se hace nada para 'all'.
+make[1]: se sale del directorio '/home/pedro/curl/curl-8.14.1/scripts'
+make[1]: se entra en el directorio '/home/pedro/curl/curl-8.14.1'
+make[1]: No se hace nada para 'all-am'.
+make[1]: se sale del directorio '/home/pedro/curl/curl-8.14.1'</code></pre>
+
+      <p>De manera opcional ejecutamos también <code>make test</code> para verificar el resultado de la compilación. Al principio veremos líneas similares al final de la compilación y después comenzará el proceso de pruebas, que durará unos minutos:</p>
+      <pre><code>Pedro@Aso:~/curl/curl-8.14.1$ make test
+make[1]: se entra en el directorio '/home/pedro/curl/curl-8.14.1/tests'
+Making all in certs
+make[2]: se entra en el directorio '/home/pedro/curl/curl-8.14.1/tests/certs'
+make[2]: No se hace nada para 'all'.
+make[2]: se sale del directorio '/home/pedro/curl/curl-8.14.1/tests/certs'
+Making all in data
+make[2]: se entra en el directorio '/home/pedro/curl/curl-8.14.1/tests/data'
+make[2]: No se hace nada para 'all'.
+make[2]: se sale del directorio '/home/pedro/curl/curl-8.14.1/tests/data'
+Making all in server
+make[2]: se entra en el directorio '/home/pedro/curl/curl-8.14.1/tests/server'
+  RUN      checksrc
+make[2]: se sale del directorio '/home/pedro/curl/curl-8.14.1/tests/server'
+Making all in libtest
+make[2]: se entra en el directorio '/home/pedro/curl/curl-8.14.1/tests/libtest'
+...
+test 0054...OK (54  out of 1664, remaining: 05:20, took 0.122s, duration: 00:10)
+test 0055...OK (55  out of 1664, remaining: 05:19, took 0.181s, duration: 00:10)
+test 0056...OK (56  out of 1664, remaining: 05:17, took 0.145s, duration: 00:11)
+test 0057...OK (57  out of 1664, remaining: 05:15, took 0.125s, duration: 00:11)
+test 0058...OK (58  out of 1664, remaining: 05:13, took 0.125s, duration: 00:11)
+...
+TESTDONE: 1845 tests were considered during 415 seconds.
+TESTDONE: 1545 tests out of 1545 reported OK: 100%
+make[1]: se sale del directorio '/home/pedro/curl/curl-8.14.1/tests'</code></pre>
+
+      <p>Al final vemos el total de tests ejecutados y que el 100% ha pasado correctamente.</p>
+
+      <h2>6. Instalación del paquete Curl</h2>
+      <p>Una vez finalizada la compilación, procedemos a instalar el paquete con <code>make install</code>. Hay que ejecutarlo con <code>sudo</code> porque, si no, fallará por permisos al intentar escribir en <code>/usr/local/lib</code>:</p>
+      <pre><code>Pedro@Aso:~/curl/curl-8.14.1$ make install
+Making install in lib
+make[1]: se entra en el directorio '/home/pedro/curl/curl-8.14.1/lib'
+make[2]: se entra en el directorio '/home/pedro/curl/curl-8.14.1/lib'
+ /usr/bin/mkdir -p '/usr/local/lib'
+ /bin/bash ../libtool   --mode=install /usr/bin/install -c   libcurl.la '/usr/local/lib'
+libtool: install: /usr/bin/install -c .libs/libcurl.so.4.8.0 /usr/local/lib/libcurl.so.4.8.0
+install: cannot create regular file '/usr/local/lib/libcurl.so.4.8.0': Permission denied
+make[2]: *** [Makefile:1725: install-libLTLIBRARIES] Error 1
+make[2]: se sale del directorio '/home/pedro/curl/curl-8.14.1/lib'
+make[1]: *** [Makefile:5062: install-am] Error 2
+make[1]: se sale del directorio '/home/pedro/curl/curl-8.14.1/lib'
+make: *** [Makefile:627: install-recursive] Error 1</code></pre>
+
+      <p>Ahora sí lo ejecutamos con privilegios de administrador:</p>
+      <pre><code>Pedro@Aso:~/curl/curl-8.14.1$ sudo make install
+Making install in lib
+make[1]: se entra en el directorio '/home/pedro/curl/curl-8.14.1/lib'
+make[2]: se entra en el directorio '/home/pedro/curl/curl-8.14.1/lib'
+...
+make[6]: se sale del directorio '/home/pedro/curl/curl-8.14.1/docs/libcurl'
+make[5]: se sale del directorio '/home/pedro/curl/curl-8.14.1/docs/libcurl'
+make[4]: se sale del directorio '/home/pedro/curl/curl-8.14.1/docs/libcurl'
+make[3]: se sale del directorio '/home/pedro/curl/curl-8.14.1'
+make[2]: se sale del directorio '/home/pedro/curl/curl-8.14.1'
+make[1]: se sale del directorio '/home/pedro/curl/curl-8.14.1'</code></pre>
+
+      <h3>Resolución de error con librerías compartidas</h3>
+      <p>Antes de la verificación final me ocurrió el siguiente error al ejecutar <code>curl --version</code>:</p>
+      <pre><code>Pedro@Aso:~/curl/curl-8.14.1$ which curl
+/usr/local/bin/curl
+Pedro@Aso:~/curl/curl-8.14.1$ curl --version
+curl: error while loading shared libraries: libcurl.so.4: cannot open shared object file: No such file or directory</code></pre>
+
+      <div class="detail-callout">
+        <strong>Solución:</strong> Esto ocurre porque el sistema busca las librerías compartidas en su caché y la nueva <code>libcurl.so.4</code> instalada en <code>/usr/local/lib</code> aún no se había registrado automáticamente. Ejecutando <code>sudo ldconfig</code> se actualiza la caché de librerías del enlazador dinámico.
+      </div>
+
+      <h3>Verificación final</h3>
+      <p>Tras actualizar la caché con <code>sudo ldconfig</code>, verificamos que <code>curl</code> funciona correctamente:</p>
+      <pre><code>Pedro@Aso:~/curl/curl-8.14.1$ which curl
+/usr/local/bin/curl
+Pedro@Aso:~/curl/curl-8.14.1$ curl --version
+curl 8.14.1 (x86_64-pc-linux-gnu) libcurl/8.14.1 OpenSSL/3.5.7 libpsl/0.21.2
+Release-Date: 2025-06-04
+Protocols: dict file ftp ftps gopher gophers http https imap imaps ipfs ipns mqtt pop3 pop3s rtsp smb smbs smtp smtps telnet tftp ws wss
+Features: alt-svc AsynchDNS HSTS HTTPS-proxy IPv6 Largefile NTLM PSL SSL threadsafe TLS-SRP UnixSockets</code></pre>
+
+      <p>Y hasta aquí la tarea de compilación de paquetes en C con Makefile.</p>
+    `
   }
-]; 
+
+];
 
 /**
  * ============================================================
@@ -958,7 +1408,11 @@ const CATEGORIAS_LABEL = {
   servicios: "Servicios",
   iaw: "Implantación de Aplicaciones Web",
   infraestructura: "Infraestructura Virtual",
-  gbdd: "Gestión de Bases de Datos"
+  gbdd: "Gestión de Bases de Datos",
+  sad: "Seguridad y Alta Disponibilidad",
+  abd: "Administración de Bases de Datos",
+  aso: "Administración de Sistemas Operativos",
+  proyecto: "Proyecto Integrado"
 };
 
 function getPracticaById(id) {
