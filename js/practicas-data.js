@@ -1393,11 +1393,11 @@ Features: alt-svc AsynchDNS HSTS HTTPS-proxy IPv6 Largefile NTLM PSL SSL threads
 
       <p>Y hasta aquí la tarea de compilación de paquetes en C con Makefile.</p>
     `
-  }
+  },
 
-    /**
+  /**
    * ============================================================
-   * PRÁCTICA ASO — TAREA 2: COMPILACIÓN EN RUST (RIPGREP)
+   * 9. PRÁCTICA ASO — TAREA 2: COMPILACIÓN EN RUST (RIPGREP)
    * ============================================================
    */
   {
@@ -1668,10 +1668,7 @@ PCRE2 is not available in this build of ripgrep.</code></pre>
     `
   }
 
-
 ];
-
-
 
 /**
  * ============================================================
