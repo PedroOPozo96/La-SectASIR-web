@@ -1395,7 +1395,283 @@ Features: alt-svc AsynchDNS HSTS HTTPS-proxy IPv6 Largefile NTLM PSL SSL threads
     `
   }
 
+    /**
+   * ============================================================
+   * PRÁCTICA ASO — TAREA 2: COMPILACIÓN EN RUST (RIPGREP)
+   * ============================================================
+   */
+  {
+    id: "aso-compilacion-rust",
+    titulo: "Tarea 2: Compilación de Paquete en Rust",
+    categoria: "aso",
+    filename: "compilacion-rust",
+    extension: ".md",
+    fecha: "Octubre 2026",
+    tags: ["ASO", "Debian 13", "Rust", "Cargo", "ripgrep", "Crates"],
+    resumen: "Descarga del código fuente de ripgrep (rust-ripgrep) en Debian 13, instalación de rustc y cargo, compilación optimizada en modo release e instalación personalizada en /opt/ripgrep.",
+    contenidoHTML: `
+      <h2>1. Preparación de la práctica</h2>
+      <p>Vamos a utilizar la misma máquina que en la práctica anterior; esta vez lo haré con el paquete <code>ripgrep</code>.</p>
+
+      <h3>Dependencias para la compilación con Rust</h3>
+      <p>Debemos instalar los paquetes <code>rustc</code> y <code>cargo</code> para poder compilar:</p>
+      <pre><code>Pedro@ASO:~$ sudo apt install rustc cargo
+Installing:
+  cargo  rustc
+
+Installing dependencies:
+  clang-19        libc6-i386              libclang1-19  libhttp-parser2.9  libmbedx509-7   libstd-rust-1.85  libz3-4    llvm-19-dev           python3-pygments
+  clang-tools-19  libclang-common-19-dev  libcurl4t64   libllvm19          libobjc-14-dev  libstd-rust-dev   libz3-dev  llvm-19-linker-tools  python3-yaml
+  lib32gcc-s1     libclang-cpp19          libffi-dev    libmbedcrypto16    libobjc4        libxml2-dev       lld-19     llvm-19-runtime       rust-llvm
+  lib32stdc++6    libclang-rt-19-dev      libgit2-1.9   libmbedtls21       libpfm4         libyaml-0-2       llvm-19    llvm-19-tools
+
+Paquetes sugeridos:
+  cargo-doc  clang-19-doc  wasi-libc  llvm-19-doc  python-pygments-doc  ttf-bitstream-vera
+
+Summary:
+  Upgrading: 0, Installing: 37, Removing: 0, Not Upgrading: 0
+  Download size: 211 MB
+  Space needed: 1.164 MB / 45,2 GB available
+
+Continue? [S/n] s
+...
+Procesando disparadores para libc-bin (2.41-12+deb13u4) ...
+Procesando disparadores para systemd (257.13-1~deb13u1) ...
+Procesando disparadores para man-db (2.13.1-1) ...
+Procesando disparadores para base-files (13.8+deb13u7) ...
+
+Pedro@ASO:~$ rustc --version
+rustc 1.85.1 (4eb161250 2025-03-15) (built from a source tarball)
+Pedro@ASO:~$ cargo --version
+cargo 1.85.1 (d73d2caf9 2024-12-31)</code></pre>
+
+      <p>Crearé un directorio solo para este paquete:</p>
+      <pre><code>Pedro@ASO:~$ mkdir -p ripgrep
+Pedro@ASO:~$ cd ripgrep/
+Pedro@ASO:~/ripgrep$</code></pre>
+
+      <h2>2. Descarga del paquete ripgrep</h2>
+      <p>Como en la tarea anterior, vamos a descargar el código fuente de este paquete utilizando <code>apt source ripgrep</code>:</p>
+      <pre><code>Pedro@ASO:~/ripgrep$ apt source ripgrep
+Escogiendo «rust-ripgrep» como paquete fuente en lugar de «ripgrep»
+NOTA: el empaquetamiento de «rust-ripgrep» se mantiene en el sistema de control de versiones «Git» en:
+https://salsa.debian.org/rust-team/debcargo-conf.git [src/ripgrep]
+Utilice:
+git clone https://salsa.debian.org/rust-team/debcargo-conf.git [src/ripgrep]
+para obtener las últimas actualizaciones (posiblemente no publicadas aún) del paquete.
+Se necesita descargar 223 kB de archivos fuente.
+Des:1 http://deb.debian.org/debian trixie/main rust-ripgrep 14.1.1-1 (dsc) [2.524 B]
+Des:2 http://deb.debian.org/debian trixie/main rust-ripgrep 14.1.1-1 (tar) [214 kB]
+Des:3 http://deb.debian.org/debian trixie/main rust-ripgrep 14.1.1-1 (diff) [6.524 B]
+Descargados 223 kB en 0s (2.082 kB/s)
+dpkg-source: información: extrayendo rust-ripgrep en rust-ripgrep-14.1.1
+dpkg-source: información: desempaquetando rust-ripgrep_14.1.1.orig.tar.gz
+dpkg-source: información: desempaquetando rust-ripgrep_14.1.1-1.debian.tar.xz
+dpkg-source: información: using patch list from debian/patches/series
+dpkg-source: información: aplicando «disable-jemallocator.diff»
+dpkg-source: información: aplicando «disable-test.diff»
+dpkg-source: información: aplicando «reduce-msrv.diff»
+dpkg-source: información: aplicando «bump-termcolor.diff»</code></pre>
+
+      <p>Como podemos apreciar en el proceso de descarga, el nombre real del paquete fuente es <code>rust-ripgrep</code>:</p>
+      <pre><code>Pedro@ASO:~/ripgrep$ ls -l
+total 228
+drwxrwxr-x 8 pedro pedro   4096 oct  4 12:33 rust-ripgrep-14.1.1
+-rw-r--r-- 1 pedro pedro   6524 sep 18  2024 rust-ripgrep_14.1.1-1.debian.tar.xz
+-rw-r--r-- 1 pedro pedro   2524 sep 18  2024 rust-ripgrep_14.1.1-1.dsc
+-rw-r--r-- 1 pedro pedro 213636 sep 18  2024 rust-ripgrep_14.1.1.orig.tar.gz</code></pre>
+
+      <p>A continuación entramos al directorio <code>rust-ripgrep-14.1.1</code> y ejecutamos un <code>ls -l</code>:</p>
+      <pre><code>Pedro@ASO:~/ripgrep/rust-ripgrep-14.1.1$ ls -l
+total 256
+-rw-rw-r-- 1 pedro pedro  1785 jul 24  2006 build.rs
+-rw-rw-r-- 1 pedro pedro 13563 ene  1  1970 Cargo.lock
+-rw-rw-r-- 1 pedro pedro  3633 oct  4 12:33 Cargo.toml
+-rw-rw-r-- 1 pedro pedro  3364 jul 24  2006 Cargo.toml.orig
+-rw-rw-r-- 1 pedro pedro 82502 jul 24  2006 CHANGELOG.md
+-rw-rw-r-- 1 pedro pedro   126 jul 24  2006 COPYING
+drwxrwxr-x 3 pedro pedro  4096 oct  4 12:33 crates
+drwxrwxr-x 4 pedro pedro  4096 sep 18  2024 debian
+-rw-rw-r-- 1 pedro pedro 41724 jul 24  2006 FAQ.md
+-rw-rw-r-- 1 pedro pedro 40701 jul 24  2006 GUIDE.md
+-rw-rw-r-- 1 pedro pedro  1081 jul 24  2006 LICENSE-MIT
+drwxrwxr-x 3 pedro pedro  4096 oct  4 12:33 pkg
+-rw-rw-r-- 1 pedro pedro 21003 jul 24  2006 README.md
+-rw-rw-r-- 1 pedro pedro  2986 jul 24  2006 RELEASE-CHECKLIST.md
+-rw-rw-r-- 1 pedro pedro    44 jul 24  2006 rustfmt.toml
+drwxrwxr-x 3 pedro pedro  4096 oct  4 12:33 tests
+-rw-rw-r-- 1 pedro pedro  1211 jul 24  2006 UNLICENSE</code></pre>
+
+      <div class="detail-callout">
+        <strong>Cargo.toml y crates:</strong> Aquí nos interesa el fichero <code>Cargo.toml</code>, que declara qué se va a compilar y sus dependencias; a diferencia de la práctica anterior en C, Cargo no genera un <code>Makefile</code> intermedio. Dichas dependencias se conocen como <strong>crates</strong> y es el propio Cargo quien se encarga de descargarlas desde <code>crates.io</code> y guardarlas en caché, en lugar de instalarlas a nivel de sistema con <code>apt</code>.
+      </div>
+
+      <h2>3. Compilación del paquete</h2>
+      <ul>
+        <li>Empezamos el proceso de compilación ejecutando el comando <code>cargo build --release</code>.</li>
+        <li>En primer lugar se actualiza el índice de <code>crates.io</code> y se descargan 32 crates diferentes.</li>
+        <li>Es importante destacar que <code>Cargo.toml</code> declara inicialmente 9 dependencias principales, pero cada una trae consigo dependencias transitivas, de ahí que en total se descarguen 32 crates.</li>
+      </ul>
+
+      <pre><code>Pedro@ASO:~/ripgrep/rust-ripgrep-14.1.1$ cargo build --release
+    Updating crates.io index
+  Downloaded crossbeam-deque v0.8.5
+  Downloaded cfg-if v1.0.0
+  Downloaded grep v0.3.2
+  Downloaded encoding_rs_io v0.1.7
+  Downloaded itoa v1.0.11
+  Downloaded grep-matcher v0.1.7
+  Downloaded same-file v1.0.6
+  Downloaded grep-cli v0.1.11
+  Downloaded globset v0.4.15
+  Downloaded memmap2 v0.9.4
+  Downloaded walkdir v2.5.0
+  Downloaded grep-searcher v0.1.14
+  Downloaded textwrap v0.16.1
+  Downloaded log v0.4.22
+  Downloaded serde v1.0.210
+  Downloaded memchr v2.7.4
+  Downloaded ignore v0.4.23
+  Downloaded grep-printer v0.2.2
+  Downloaded crossbeam-epoch v0.9.18
+  Downloaded serde_json v1.0.128
+  Downloaded aho-corasick v1.1.3
+  Downloaded anyhow v1.0.87
+  Downloaded crossbeam-utils v0.8.20
+  Downloaded termcolor v1.4.1
+  Downloaded ryu v1.0.18
+  Downloaded grep-regex v0.1.13
+  Downloaded lexopt v0.3.0
+  Downloaded regex-syntax v0.8.4
+  Downloaded bstr v1.10.0
+  Downloaded regex-automata v0.4.7
+  Downloaded libc v0.2.158
+  Downloaded encoding_rs v0.8.34
+  Downloaded 32 crates (4.7 MB) in 0.32s (largest was \`encoding_rs\` at 1.4 MB)</code></pre>
+
+      <p>A continuación comienza la compilación de los distintos paquetes. Como podemos observar, el tiempo de compilación es mucho menor que en la compilación de C: ha tardado menos de un minuto (46,92 segundos):</p>
+      <pre><code>   Compiling memchr v2.7.4
+   Compiling regex-syntax v0.8.4
+   Compiling aho-corasick v1.1.3
+   Compiling regex-automata v0.4.7
+   Compiling log v0.4.22
+   Compiling libc v0.2.158
+   Compiling cfg-if v1.0.0
+   Compiling crossbeam-utils v0.8.20
+   Compiling serde v1.0.210
+   Compiling encoding_rs v0.8.34
+   Compiling bstr v1.10.0
+   Compiling grep-matcher v0.1.7
+   Compiling serde_json v1.0.128
+   Compiling globset v0.4.15
+   Compiling encoding_rs_io v0.1.7
+   Compiling memmap2 v0.9.4
+   Compiling ryu v1.0.18
+   Compiling itoa v1.0.11
+   Compiling termcolor v1.4.1
+   Compiling grep-searcher v0.1.14
+   Compiling crossbeam-epoch v0.9.18
+   Compiling anyhow v1.0.87
+   Compiling same-file v1.0.6
+   Compiling walkdir v2.5.0
+   Compiling crossbeam-deque v0.8.5
+   Compiling grep-printer v0.2.2
+   Compiling grep-cli v0.1.11
+   Compiling grep-regex v0.1.13
+   Compiling ripgrep v14.1.1 (/home/pedro/ripgrep/rust-ripgrep-14.1.1)
+   Compiling grep v0.3.2
+   Compiling ignore v0.4.23
+   Compiling lexopt v0.3.0
+   Compiling textwrap v0.16.1
+    Finished \`release\` profile [optimized + debuginfo] target(s) in 46.92s</code></pre>
+
+      <h3>Comprobación de compilación</h3>
+      <ul>
+        <li>Con <code>ls -l target/release/rg</code> comprobamos que el binario compilado está generado y vemos que pesa unos 35 MB, algo más que un binario equivalente en C.</li>
+        <li>Con <code>file target/release/rg</code> comprobamos que se trata de un ejecutable ELF para arquitectura x86-64 (64 bits).</li>
+        <li>Con <code>./target/release/rg --version</code> confirmamos que el binario arranca, funciona y muestra su versión.</li>
+      </ul>
+
+      <pre><code>Pedro@ASO:~/ripgrep/rust-ripgrep-14.1.1$ ls -l target/release/rg
+-rwxrwxr-x 2 pedro pedro 35749912 oct  4 17:42 target/release/rg
+
+Pedro@ASO:~/ripgrep/rust-ripgrep-14.1.1$ file target/release/rg
+target/release/rg: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=bf3268e0c14f1e42567561e76ef5990d1bbb5971, for GNU/Linux 3.2.0, with debug_info, not stripped
+
+Pedro@ASO:~/ripgrep/rust-ripgrep-14.1.1$ ./target/release/rg --version
+ripgrep 14.1.1
+
+features:-pcre2
+simd(compile):+SSE2,-SSSE3,-AVX2
+simd(runtime):+SSE2,+SSSE3,+AVX2
+
+PCRE2 is not available in this build of ripgrep.</code></pre>
+
+      <h2>4. Instalación del paquete</h2>
+      <p>Una vez compilado, procedemos con la instalación en un directorio dedicado bajo <code>/opt/ripgrep</code>:</p>
+      <pre><code>Pedro@ASO:~/ripgrep/rust-ripgrep-14.1.1$ sudo mkdir -p /opt/ripgrep
+Pedro@ASO:~/ripgrep/rust-ripgrep-14.1.1$ sudo chown $USER:$USER /opt/ripgrep</code></pre>
+
+      <p>Ejecutamos el comando de instalación <code>cargo install --path . --root /opt/ripgrep --locked</code>. Como podemos ver, vuelve a compilar para generar el binario definitivo e instalarlo en la nueva ruta:</p>
+      <pre><code>Pedro@ASO:~/ripgrep/rust-ripgrep-14.1.1$ cargo install --path . --root /opt/ripgrep --locked
+  Installing ripgrep v14.1.1 (/home/pedro/ripgrep/rust-ripgrep-14.1.1)
+    Updating crates.io index
+   Compiling memchr v2.7.4
+   Compiling regex-syntax v0.8.4
+   Compiling aho-corasick v1.1.3
+   Compiling regex-automata v0.4.7
+   Compiling libc v0.2.158
+   Compiling log v0.4.22
+   Compiling serde v1.0.210
+   Compiling crossbeam-utils v0.8.20
+   Compiling cfg-if v1.0.0
+   Compiling encoding_rs v0.8.34
+   Compiling bstr v1.10.0
+   Compiling grep-matcher v0.1.7
+   Compiling serde_json v1.0.128
+   Compiling globset v0.4.15
+   Compiling encoding_rs_io v0.1.7
+   Compiling memmap2 v0.9.4
+   Compiling itoa v1.0.11
+   Compiling termcolor v1.4.1
+   Compiling ryu v1.0.18
+   Compiling grep-searcher v0.1.14
+   Compiling crossbeam-epoch v0.9.18
+   Compiling same-file v1.0.6
+   Compiling anyhow v1.0.87
+   Compiling crossbeam-deque v0.8.5
+   Compiling walkdir v2.5.0
+   Compiling grep-printer v0.2.2
+   Compiling grep-cli v0.1.11
+   Compiling grep-regex v0.1.13
+   Compiling grep v0.3.2
+   Compiling ignore v0.4.23
+   Compiling lexopt v0.3.0
+   Compiling textwrap v0.16.1
+   Compiling ripgrep v14.1.1 (/home/pedro/ripgrep/rust-ripgrep-14.1.1)
+    Finished \`release\` profile [optimized + debuginfo] target(s) in 44.12s
+  Installing /opt/ripgrep/bin/rg
+   Installed package \`ripgrep v14.1.1 (/home/pedro/ripgrep/rust-ripgrep-14.1.1)\` (executable \`rg\`)</code></pre>
+
+      <h3>Confirmación de instalación</h3>
+      <pre><code>Pedro@ASO:~/ripgrep/rust-ripgrep-14.1.1$ ls -l /opt/ripgrep/bin/rg
+-rwxrwxr-x 1 pedro pedro 35749912 oct  4 18:40 /opt/ripgrep/bin/rg
+
+Pedro@ASO:~/ripgrep/rust-ripgrep-14.1.1$ /opt/ripgrep/bin/rg --version
+ripgrep 14.1.1
+
+features:-pcre2
+simd(compile):+SSE2,-SSSE3,-AVX2
+simd(runtime):+SSE2,+SSSE3,+AVX2
+
+PCRE2 is not available in this build of ripgrep.</code></pre>
+    `
+  }
+
+
 ];
+
+
 
 /**
  * ============================================================
